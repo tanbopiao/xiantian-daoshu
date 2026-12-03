@@ -1,15 +1,15 @@
 """轸 · 自愈闭环（OP-28）
 
-轸为二十八宿末宿，古义为车后横木——收束整车、承载全重。故其职不在“再算一遍”，
-而在：把前二十七席留下的缺陷收齐、分级、能自己治的自己治、治不了的升给人，
+轸为二十八宿末宿，古义是车后横木——收束整车、承载全重。它的职责不是“再算一遍”，
+而是把前二十七席留下的缺陷收齐、分级，能自己处理的自己处理，处理不了的升给人，
 并把全过程写进链。
 
-四个阶段，缺一不算闭环：
+    detect ──▶ triage ──▶ repair（白名单） ──▶ verify ──▶ record
 
-    detect ──▶ triage ──▶ repair(白名单) ──▶ verify ──▶ record
-
-自愈不是变魔术。能真变的只有三件事：缺口登记、判据收紧、已知边界入档。
-Merkle 链断、熔断触发一律不自修，直接升 P0——那是人的活。
+自愈不是变魔术。白名单里只有两类动作：
+  annotate（登记入台账）：缺口从“无人知道”变“可追踪”，风险减半，不是消除；
+  guardrail（收紧判据）：提高后续告警灵敏度，防复发，不修旧账。
+Merkle 链断、eFuse 熔断一律不自修，直接升 P0——修复链的“修复”本身就是造伪。
 """
 from __future__ import annotations
 
@@ -18,6 +18,7 @@ from ..core.registry import seat
 
 _THETA = {"review_threshold": 0.60, "min_anchor": 2, "source_penalty": 0.0}
 _W = {"P0": 35, "P1": 12, "P2": 4}
+_RESIDUAL = 0.5   # 已登记/已加闸仍存风险，扣半分
 
 
 def _reach(edges: list[dict], roots: list[str]) -> set[str]:
@@ -67,30 +68,31 @@ class SelfHeal(Operator):
             sinks += [n for n in nodes if n in lost and n not in out_e]
         for s in sorted(set(sinks)):
             d.append({"code": "UNREACHABLE", "sev": "P1", "seat": "丁·危/戊·奎",
-                      "evidence": f"{s} 在干预后不可达，缺口未登记"})
+                      "subject": s, "evidence": f"{s} 在干预后不可达，缺口未登记"})
 
         r19 = (res.get("OP-19") or {}).get("data") or {}
         if float(r19.get("drift_rate") or 0) > 10:
             d.append({"code": "LEDGER_DRIFT", "sev": "P1", "seat": "庚·毕",
-                      "evidence": f"账本修改率 {r19.get('drift_rate')}%，>10% 阈"})
+                      "evidence": f"账本修改率 {r19.get('drift_rate')}%，超 10% 黄阈"})
 
         r06 = (res.get("OP-06") or {}).get("data") or {}
         if float(r06.get("drift_rate") or 0) > 20:
             d.append({"code": "SEMANTIC_DRIFT", "sev": "P1", "seat": "乙·尾",
-                      "evidence": f"语义漂移 {r06.get('drift_rate')}%，>20% 红阈"})
+                      "evidence": f"语义漂移 {r06.get('drift_rate')}%，超 20% 红阈"})
 
         if ctx.truths.conflicts():
             d.append({"code": "CONFLICT", "sev": "P1", "seat": "甲·氐",
                       "evidence": f"矛盾组 {len(ctx.truths.conflicts())} 个未消解"})
 
-        if ctx.truths.purity() < 30 and ctx.truths.records:
+        if ctx.truths.records and ctx.truths.purity() < 30:
             d.append({"code": "LOW_PURITY", "sev": "P1", "seat": "甲·角",
                       "evidence": f"纯度 {ctx.truths.purity()}，只能靠新 A0/A1 抬升，自愈无权伪造"})
 
-        failed = [o for o, r in res.items() if not r.get("ok", True)]
-        for o in failed:
-            d.append({"code": "OP_FAILED", "sev": "P1", "seat": o,
-                      "evidence": f"{o} 运行失败：{(res[o].get('notes') or [''])[0][:60]}"})
+        for o, r in res.items():
+            if not r.get("ok", True):
+                note = (r.get("notes") or [""])[0]
+                d.append({"code": "OP_FAILED", "sev": "P1", "seat": o,
+                          "evidence": f"{o} 运行失败：{note[:60]}"})
         return d
 
     # ------------------------------------------------------------ repair
@@ -120,33 +122,35 @@ class SelfHeal(Operator):
         return theta_b, theta_a, applied
 
     # ------------------------------------------------------------ verify
-    def _verify(self, ctx: Ctx, code: str, applied: dict) -> tuple[bool, str]:
+    def _verify(self, ctx: Ctx, code: str, applied: dict) -> tuple[bool, str, str]:
         if code == "UNREACHABLE":
             rids = applied.get("gap") or []
             if not rids:
-                return False, "未执行"
+                return False, "未执行", "annotate"
             ok = all(r in ctx.truths.records and ctx.truths.records[r].level is AnchorLevel.A3
                      for r in rids)
-            return ok, "缺口已入台账（登记非修复）" if ok else "登记未落账"
+            return ok, ("缺口已入台账（登记非修复）" if ok else "登记未落账"), "annotate"
         if code in ("LEDGER_DRIFT", "CONFLICT"):
-            return ("tighten" in applied), "复核阈已收紧" if "tighten" in applied else "未执行"
+            ok = "tighten" in applied
+            return ok, ("复核阈已收紧" if ok else "未执行"), "guardrail"
         if code == "SEMANTIC_DRIFT":
-            return ("penalize" in applied), "来源惩罚已上调" if "penalize" in applied else "未执行"
-        return False, "白名单外"
+            ok = "penalize" in applied
+            return ok, ("来源惩罚已上调" if ok else "未执行"), "guardrail"
+        return False, "白名单外", ""
 
     def _run(self, ctx: Ctx):
         defects = self._detect(ctx)
         healable = {"UNREACHABLE", "LEDGER_DRIFT", "CONFLICT", "SEMANTIC_DRIFT"}
-        sinks = [d["evidence"].split(" ")[0] for d in defects if d["code"] == "UNREACHABLE"]
+        sinks = sorted({d["subject"] for d in defects if d["code"] == "UNREACHABLE"})
         codes = {d["code"] for d in defects if d["code"] in healable}
         theta_b, theta_a, applied = self._repair(ctx, codes, sinks)
 
         healed, pending, escalated = [], [], []
         for d in defects:
             if d["code"] in healable:
-                ok, why = self._verify(ctx, d["code"], applied)
+                ok, why, kind = self._verify(ctx, d["code"], applied)
                 if ok:
-                    healed.append({**d, "action": d["code"].lower(), "verify": why})
+                    healed.append({**d, "kind": kind, "verify": why})
                     continue
                 pending.append({**d, "reason": why})
             elif d["sev"] == "P0":
@@ -155,13 +159,13 @@ class SelfHeal(Operator):
                 pending.append({**d, "reason": "需外部输入（新锚点/重跑/人工确认）"})
 
         h_before = max(0, 100 - sum(_W[d["sev"]] for d in defects))
-        h_after = max(0, 100 - sum(_W[d["sev"]] for d in pending + escalated))
+        residual = sum(_RESIDUAL * _W[d["sev"]] for d in healed)
+        h_after = max(0, round(100 - residual - sum(_W[d["sev"]] for d in pending + escalated), 1))
 
         dag = ctx.kv.get("dag")
         audit = {"op": "OP-28", "defects": len(defects), "healed": len(healed),
                  "pending": len(pending), "escalated": len(escalated),
-                 "health_before": h_before, "health_after": h_after,
-                 "theta": theta_a}
+                 "health_before": h_before, "health_after": h_after, "theta": theta_a}
         chain_ok = bool(dag and dag.verify()[0])
         if chain_ok:
             dag.append({"selfheal": audit})
@@ -171,19 +175,20 @@ class SelfHeal(Operator):
         rid = "EV-HEAL"
         ctx.truths.put(TruthRecord(
             rid=rid,
-            content=(f"自愈闭环：检 {len(defects)} 缺，已愈 {len(healed)}，"
+            content=(f"自愈闭环：检 {len(defects)} 缺，已治 {len(healed)}，"
                      f"待办 {len(pending)}，升人工 {len(escalated)}，健康 {h_before}→{h_after}"),
             level=AnchorLevel.A3, source="OP-28 自愈", locator="selfheal",
             confidence=0.4, tags=["evolution", "selfheal"]))
 
-        notes = [f"自愈：检 {len(defects)} → 愈 {len(healed)} / 待办 {len(pending)} / 升 P0 {len(escalated)}",
-                 f"健康分 {h_before} → {h_after}；差额仅来自已验证的修复，不是自评",
-                 "缺口登记≠缺口修复：登记只让问题可追踪，补锚点仍待外部",
-                 "链断与熔断一律不自修（P0 升人工），保护主链不被“修”成假链"]
+        notes = [f"自愈：检 {len(defects)} → 治 {len(healed)} / 待办 {len(pending)} / 升 P0 {len(escalated)}",
+                 f"健康分 {h_before}→{h_after}；已治项只扣半分，因为登记不等于修复",
+                 "缺口登记≠缺口修复：它只让问题可追踪，补锚点仍待外部",
+                 "链断与熔断一律不自修（P0 升人工），把假链“修”成好链是造伪"]
         return ({"closed": True, "stages": ["detect", "triage", "repair", "verify", "record"],
                  "iterations": 1,
                  "defects": defects, "healed": healed, "pending": pending, "escalated": escalated,
                  "health_before": h_before, "health_after": h_after,
+                 "residual_risk": residual,
                  "theta_before": theta_b, "theta_after": theta_a,
                  "merkle": merkle, "audit_record": rid,
                  "write_back_blocked": True,
