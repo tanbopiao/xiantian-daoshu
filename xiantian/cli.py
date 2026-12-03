@@ -34,9 +34,9 @@ DEFAULT: dict = {
          "plane": "人间", "allowed_planes": ["人间"], "weapon_allowed": False},
     ],
     "keyframes": [
-        {"id": "K1", "color": [20, 28, 46], "style": ["暗色", "鏓金", "国风"]},
-        {"id": "K2", "color": [24, 30, 48], "style": ["暗色", "鏓金", "国风"]},
-        {"id": "K3", "color": [26, 32, 50], "style": ["暗色", "鏓金"]},
+        {"id": "K1", "color": [20, 28, 46], "style": ["暗色", "赤金", "国风"]},
+        {"id": "K2", "color": [24, 30, 48], "style": ["暗色", "赤金", "国风"]},
+        {"id": "K3", "color": [26, 32, 50], "style": ["暗色", "赤金"]},
     ],
     "sensitive": {"patient": "redacted", "study": "S-001"},
     "strategy": {"targets": ["交付延期", "供应商"]},
