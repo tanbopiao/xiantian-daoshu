@@ -94,7 +94,7 @@ def cmd_inspect(_args) -> int:
     print("-" * 66)
     for r in rows:
         print(f"{r['op']:<7}{r['seat']:<8}{r['layer_name']:<10}{r['name']:<24}{r['cost']}")
-    print(f"\n共 {len(rows)} 席 ｜ 轸宿虚位待进化域唤醒")
+    print(f"\n共 {len(rows)} 席 ｜ 二十八宿已占满，末席轸宿（OP-28）闭环")
     return 0
 
 

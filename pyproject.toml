@@ -4,8 +4,8 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "xiantian-daoshu"
-version = "1.0.0"
-description = "先天道枢 · 元极恒一算子阵：十层二十七宿，可运行的真值-因果-进化三域引擎"
+version = "1.1.0"
+description = "先天道枢 · 元极恒一算子阵：十层二十八宿，可运行的真值-因果-进化三域引擎"
 requires-python = ">=3.10"
 authors = [{ name = "Bopiao", email = "DID-BR-000002@zongyuan.local" }]
 license = { text = "Proprietary" }
