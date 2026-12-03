@@ -244,14 +244,20 @@ def sha(obj: Any) -> str:
 
 
 def vec(text: str, dim: int = 64) -> list[float]:
-    """字符三元组哈希向量。确定性、无依赖、可离线复算。"""
+    """字符三元组哈希向量。确定性、无依赖、跨进程可复算。
+
+    注意：不能用内置 hash()——字符串哈希带进程随机盐（PYTHONHASHSEED），
+    同一段文本在不同进程会得出不同向量，漂移率就会"每次跑一个数"，
+    那正是本体系最反对的东西。故改用 blake2b 稳定摘要。
+    """
     v = [0.0] * dim
     t = re.sub(r"\s+", "", text or "")
     if not t:
         return v
     for i in range(len(t) - 2):
         g = t[i:i + 3]
-        v[hash(g) % dim] += 1.0
+        idx = int(hashlib.blake2b(g.encode("utf-8"), digest_size=8).hexdigest(), 16) % dim
+        v[idx] += 1.0
     n = sum(x * x for x in v) ** 0.5 or 1.0
     return [x / n for x in v]
 

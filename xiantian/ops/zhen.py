@@ -43,10 +43,16 @@ class SelfHeal(Operator):
         d: list[dict] = []
         res = ctx.results
 
+        # 自愈必须自己验，不抄上游结论：上游说好，也要当场复验
+        dag = ctx.kv.get("dag")
         r18 = (res.get("OP-18") or {}).get("data") or {}
-        if r18 and r18.get("verified") is False:
+        ok_now, bad_idx = dag.verify() if dag is not None else (True, None)
+        if not ok_now:
             d.append({"code": "CHAIN_BROKEN", "sev": "P0", "seat": "己·昴",
-                      "evidence": f"Merkle 链断裂@块{r18.get('bad_index')}，不得自动重写"})
+                      "evidence": f"Merkle 链断裂@块{bad_idx}（当场复验），不得自动重写"})
+        elif r18.get("verified") is False:
+            d.append({"code": "CHAIN_BROKEN", "sev": "P0", "seat": "己·昴",
+                      "evidence": "上游报链断但当场复验通过，转人工核疑"})
 
         r20 = (res.get("OP-20") or {}).get("data") or {}
         if r20.get("tripped"):
