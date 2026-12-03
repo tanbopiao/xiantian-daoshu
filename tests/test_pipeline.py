@@ -1,0 +1,84 @@
+"""契约测试：席位不可错位、铁律不可绕过、主链不可篡改。"""
+from __future__ import annotations
+
+import pytest
+
+from xiantian import Ctx, MerkleDAG, TruthRecord, run_pipeline, seat_table
+from xiantian.core.base import AnchorLevel, AnchorLedger, AnchorViolation
+from xiantian.core.registry import LAYER_NAME, XIU, XIU_VACANT
+
+
+def test_seat_table_is_twenty_seven_and_layers_ten():
+    rows = seat_table()
+    assert len(rows) == 27, "席位必须恰好 27，轸宿虚位不计入"
+    assert len({r["xiu"] for r in rows}) == 27, "席位不可重号"
+    assert sorted({r["layer"] for r in rows}) == list(range(1, 11))
+    assert XIU_VACANT not in {r["xiu"] for r in rows}
+
+
+def test_pipeline_runs_end_to_end():
+    ctx = Ctx()
+    ctx.kv.update({"input_text": "供应商导致交付延期。截至2026年11月，备案号 41-3124270 有效。",
+                   "source": "https://example.gov/x", "target_event": "交付延期", "do_var": "供应商"})
+    res = run_pipeline(ctx)
+    assert len(res) == 27
+    assert all(r.ok for r in res), [r.op for r in res if not r.ok]
+    assert ctx.kv["dag"].verify()[0]
+
+
+def test_a0_cannot_be_revised_by_inference():
+    led = AnchorLedger()
+    led.put(TruthRecord(rid="T1", content="x", level=AnchorLevel.A0, confidence=1.0))
+    with pytest.raises(AnchorViolation):
+        led.revise("T1", "y", anchor_ref="model-guess")
+    # 主体本人撤销则放行
+    led.revise("T1", "y", anchor_ref="本人陈述", revoke=True)
+    assert led.records["T1"].tags.count("revoked-by-principal") == 1
+
+
+def test_revision_without_anchor_is_refused():
+    led = AnchorLedger()
+    led.put(TruthRecord(rid="T2", content="x", level=AnchorLevel.A3))
+    with pytest.raises(AnchorViolation):
+        led.revise("T2", "y", anchor_ref="")
+
+
+def test_numeric_without_qualifier_downgrades():
+    led = AnchorLedger()
+    rec = led.put(TruthRecord(rid="T3", content="用户 87000 人", level=AnchorLevel.A0))
+    assert rec.level is AnchorLevel.A3
+    rec2 = led.put(TruthRecord(rid="T4", content="毛收入低于 5 万美元门槛",
+                               level=AnchorLevel.A0, qualifier="门槛"))
+    assert rec2.level is AnchorLevel.A0
+
+
+def test_a3_cannot_write_back():
+    assert TruthRecord(rid="a", content="x", level=AnchorLevel.A3).can_write_back() is False
+    assert TruthRecord(rid="b", content="x", level=AnchorLevel.A1).can_write_back() is True
+
+
+def test_merkle_tamper_detected():
+    dag = MerkleDAG()
+    dag.append({"a": 1})
+    dag.append({"a": 2})
+    assert dag.verify() == (True, None)
+    dag.blocks[0]["event"] = "deadbeef"
+    ok, bad = dag.verify()
+    assert ok is False and bad == 1
+
+
+def test_intervention_loses_sink():
+    ctx = Ctx()
+    ctx.kv.update({"input_text": "供应商导致交付延期。交付延期依赖人力。",
+                   "source": "https://x.gov", "do_var": "交付延期"})
+    run_pipeline(ctx, layer=3)
+    run_pipeline(ctx, layer=4)
+    assert ctx.results["OP-12"]["data"]["lost_sinks"] == ["人力"]
+    assert ctx.kv["counterfactuals"][0]["level"] == "A3"
+
+
+def test_purity_excludes_derived_records():
+    led = AnchorLedger()
+    led.put(TruthRecord(rid="s", content="有据事实", level=AnchorLevel.A0, confidence=1.0))
+    led.put(TruthRecord(rid="d", content="推演", level=AnchorLevel.A3, tags=["causal"]))
+    assert led.purity() == 95.0
