@@ -1,11 +1,14 @@
 """契约测试：席位不可错位、铁律不可绕过、主链不可篡改。"""
 from __future__ import annotations
 
+import re
+from pathlib import Path
+
 import pytest
 
 from xiantian import Ctx, MerkleDAG, TruthRecord, run_pipeline, seat_table
 from xiantian.core.base import AnchorLevel, AnchorLedger, AnchorViolation
-from xiantian.core.registry import LAYER_NAME, XIU, XIU_VACANT
+from xiantian.core.registry import XIU_VACANT
 
 
 def test_seat_table_is_twenty_seven_and_layers_ten():
@@ -14,6 +17,23 @@ def test_seat_table_is_twenty_seven_and_layers_ten():
     assert len({r["xiu"] for r in rows}) == 27, "席位不可重号"
     assert sorted({r["layer"] for r in rows}) == list(range(1, 11))
     assert XIU_VACANT not in {r["xiu"] for r in rows}
+
+
+def test_architecture_table_matches_registry():
+    """文档与代码不能两套说法：27 行的干·宿·枢必须与 registry 一致。"""
+    arch = Path(__file__).resolve().parents[1] / "ARCHITECTURE.md"
+    if not arch.exists():
+        pytest.skip("未附 ARCHITECTURE.md")
+    doc = {}
+    for line in arch.read_text(encoding="utf-8").splitlines():
+        cells = [c.strip() for c in line.strip().strip("|").split("|")]
+        if len(cells) >= 5 and re.fullmatch(r"OP-\d{2}", cells[0]):
+            doc[cells[0]] = (cells[1], cells[3], cells[4].replace("**", ""))
+    rows = {r["op"]: r for r in seat_table()}
+    assert len(doc) == 27
+    for op, r in rows.items():
+        assert f"{doc[op][0]}·{doc[op][1]}" == r["seat"], f"{op} 席位错位"
+        assert doc[op][2] == r["name"], f"{op} 枢名不一致"
 
 
 def test_pipeline_runs_end_to_end():
@@ -31,7 +51,6 @@ def test_a0_cannot_be_revised_by_inference():
     led.put(TruthRecord(rid="T1", content="x", level=AnchorLevel.A0, confidence=1.0))
     with pytest.raises(AnchorViolation):
         led.revise("T1", "y", anchor_ref="model-guess")
-    # 主体本人撤销则放行
     led.revise("T1", "y", anchor_ref="本人陈述", revoke=True)
     assert led.records["T1"].tags.count("revoked-by-principal") == 1
 
