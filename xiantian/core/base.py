@@ -41,7 +41,8 @@ EFFECT: dict[AnchorLevel, float] = {
 
 # 数字出现但无限定语 → 降级为推演
 _NUM_RE = re.compile(r"\d")
-DERIVED_TAGS = {"causal", "singularity", "counterfactual"}
+# 推演产物标签：因果/奇点/反事实/进化。带这些标签的记录不计入纯度分母
+DERIVED_TAGS = {"causal", "singularity", "counterfactual", "evolution"}
 
 _QUALIFIER_HINTS = ("约", "大约", "至少", "最多", "不超过", "低于", "高于", "门槛", "口径", "截至")
 
@@ -147,7 +148,7 @@ class AnchorLedger:
     def purity(self) -> float:
         """真值纯度 0-100：按效力权重加权的覆盖度。
 
-        只统计"来源层"记录：因果链、奇点概率、反事实属推演产物，
+        只统计"来源层"记录：因果链、奇点概率、反事实、进化提案属推演产物，
         计入分母会稀释纯度，使读数失去意义，故排除。
         """
         if not self.records:
