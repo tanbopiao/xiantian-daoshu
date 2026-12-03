@@ -101,11 +101,11 @@ C ──OP-13──▶ T ──OP-14──▶ E ──OP-15──▶ C ──OP-
 
 ```bash
 pip install -e ".[dev]"
-python -m xiantian inspect          # 28 席全表
-python -m xiantian run              # 整链巡检（含轸宿闭环）
-python -m xiantian run --layer 35    # 只跑 L3+L5（含 OP-28）
-python -m xiantian run --op OP-28 --outdir out
-python -m pytest -q                 # 12 项契约测试
+python -m xiantian inspect               # 28 席全表
+python -m xiantian run                   # 整链巡检（含轸宿闭环）
+python -m xiantian run --layer 5         # 只跑流转层：OP-13/14/15/28
+python -m xiantian run --input examples/sample.json --outdir out
+python -m pytest -q                      # 11 项契约测试
 ```
 
 **输出**：`out/xiantian-run.json`（全量运行卷宗）+ 控制台表格式巡检报告。
@@ -117,8 +117,8 @@ python -m pytest -q                 # 12 项契约测试
 1. **不伪造法条**。OP-24 只输出结构化框架，法律依据一律留 `【待检索】` 占位，由外部法条检索补齐。
 2. **不伪称零知识**。OP-21 当前实现为**盐值哈希承诺校验**，非真正的 ZKP；文档与输出均标注 `degraded: zkp→commitment`。
 3. **不伪称模型适配**。OP-03/05/13/14/15/22/24/28 在 `lite` 模式下为**规则化轻量实现**，不含训练与推理调用。
-4. **不跨域写**。任何算子返回的 `A3` 结论，都不得进入 `A0` 存储区。
-5. **进化域不声称已收敛**。OP-28 单轮闭环 `iterations=1 / converged=false`；Φ 不变是正确结果（干预不改真值），多轮收敛待 `deep` 模式。
+4. **不跨域写**。任何算子返回的 `A3` 结论，都不得进入 `A0` 存储区；轸宿对此专门输出 `write_back_blocked: true` 自证。
+5. **不声称收敛**。OP-28 单轮闭环 `iterations=1 / converged=false`；Φ 不变是正确结果（干预不改真值），多轮收敛待 `deep` 模式，停止条件写入 `next_round.stop`。
 
 ---
 
