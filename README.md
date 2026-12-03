@@ -1,14 +1,16 @@
 # 先天道枢 · 元极恒一算子阵
 
+![ci](https://github.com/tanbopiao/xiantian-daoshu/actions/workflows/ci.yml/badge.svg)
+
 **十层拓扑 · 二十七宿列阵 · 三域闭环 · 四条铁律**
 
 一套可运行、可校验、可追加的本地算子阵：把"真值—因果—进化"三域的推演锁在席位与权限里，让结论带坐标，让改口带锚点。
 
 ```bash
-pip install -e .
+pip install -e ".[dev]"
 python -m xiantian inspect          # 27 席全表
 python -m xiantian run              # 整链巡检 → out/xiantian-run.json
-python -m pytest -q                 # 9 项契约测试
+python -m pytest -q                 # 10 项契约测试
 ```
 
 ---
@@ -46,7 +48,7 @@ python -m pytest -q                 # 9 项契约测试
 | L9 | 壬 | 裁断层 | 3 | 决策与法律 |
 | L10 | 癸 | 造化层 | 3 | 业务实体约束 |
 
-完整席位表见 [`ARCHITECTURE.md`](ARCHITECTURE.md)，或运行 `xiantian inspect`。
+完整席位表见 [`ARCHITECTURE.md`](ARCHITECTURE.md)，或运行 `python -m xiantian inspect`。
 
 ---
 
@@ -95,6 +97,8 @@ Merkle 主链 1 块 ｜ root 1b41d82e08ab9418…
 
 `OP-12` 会给出反事实：`do(交付延期)` 后 `人力` 不再可从源点到达——**这就是"干预"与"观察"的区别。**
 
+远端 `main` 分支挂了 CI：每次推送自动跑 10 项契约测试 + 整链巡检。文档里的席位表也有一项测试盯着——**文档与代码不允许两套说法。**
+
 ---
 
 ## 六、边界声明（必须先说清）
@@ -113,8 +117,9 @@ Merkle 主链 1 块 ｜ root 1b41d82e08ab9418…
 xiantian/
   core/  base.py(契约) merkle.py(主链) registry.py(席位)
   ops/   l1..l10.py  —— 一干一文件，一宿一算子
-  cli.py
+  cli.py  __main__.py
 tests/   test_pipeline.py
+.github/ workflows/ci.yml
 examples/ sample.json
 ```
 
