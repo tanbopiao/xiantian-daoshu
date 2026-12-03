@@ -15,7 +15,7 @@ def test_seat_table_is_twenty_eight_and_layers_ten():
     assert len(rows) == 28, "二十八宿必须占满"
     assert len({r["xiu"] for r in rows}) == 28, "席位不可重号"
     assert sorted({r["layer"] for r in rows}) == list(range(1, 11)), "仍是十层"
-    assert rows[-1]["seat"] == "戊·轸", "轸宿主序在末"
+    assert rows[-1]["seat"] == "戊·轸" and rows[-1]["name"] == "自愈闭环"
 
 
 def test_architecture_table_matches_registry():
@@ -100,25 +100,38 @@ def test_purity_excludes_derived_records():
     led.put(TruthRecord(rid="s", content="有据事实", level=AnchorLevel.A0, confidence=1.0))
     led.put(TruthRecord(rid="d", content="推演", level=AnchorLevel.A3, tags=["causal"]))
     led.put(TruthRecord(rid="e", content="进化", level=AnchorLevel.A3, tags=["evolution"]))
-    assert led.purity() == 95.0, "因果/进化提案都不得稀释纯度"
+    assert led.purity() == 95.0, "因果/自愈提案都不得稀释纯度"
 
 
-def test_evolution_loop_closes():
-    """轸宿：E→C 的干预必须真落到图上，结果必须降为 A3 回写。"""
+def test_selfheal_loop_closes():
+    """轸宿：检—分级—治—验—记，五阶段必须走完，且不得自称已修复。"""
     ctx = Ctx()
     ctx.kv.update({"input_text": "供应商导致交付延期。交付延期依赖人力。",
                    "source": "https://x.gov", "do_var": "交付延期"})
     run_pipeline(ctx)
     r = ctx.results["OP-28"]["data"]
-    assert r["closed"] is True and r["iterations"] == 1 and r["converged"] is False
-    assert r["intervention"]["cut_edges"] >= 1
-    # 与危宿（OP-12）同口径：同一切断，同一个不可达汇点
-    assert r["intervention"]["lost_sinks"] == ["人力"]
-    assert ctx.results["OP-12"]["data"]["lost_sinks"] == ["人力"]
-    # 回写必须全为 A3，L-3 不放行
-    for rid in r["feedback"]:
-        rec = ctx.truths.get(rid)
-        assert rec.level is AnchorLevel.A3
-        assert rec.can_write_back() is False
-    # 进化提案不稀释纯度
-    assert "evolution" in ctx.truths.get("EV-THETA").tags
+    assert r["closed"] is True and r["iterations"] == 1
+    assert r["stages"] == ["detect", "triage", "repair", "verify", "record"]
+    assert "UNREACHABLE" in [x["code"] for x in r["healed"]]
+    gap = ctx.truths.get("EV-GAP-人力")
+    assert gap.level is AnchorLevel.A3 and gap.can_write_back() is False
+    assert r["health_before"] < r["health_after"] < 100
+    assert r["residual_risk"] > 0
+    assert r["merkle"]["length"] == 2 and r["merkle"]["verified"] is True
+    assert r["write_back_blocked"] is True
+
+
+def test_selfheal_escalates_p0_and_never_rewrites_chain():
+    """P0 不自修：链断了只升人工，不得往坏链里再追加一块“修好”的块。"""
+    ctx = Ctx()
+    ctx.kv.update({"input_text": "供应商导致交付延期。交付延期依赖人力。",
+                   "source": "https://x.gov", "do_var": "交付延期"})
+    run_pipeline(ctx, layer=6)
+    dag = ctx.kv["dag"]
+    dag.blocks[0]["event"] = "deadbeef"
+    run_pipeline(ctx, layer=4)
+    run_pipeline(ctx, layer=5)
+    r = ctx.results["OP-28"]["data"]
+    assert [x["code"] for x in r["escalated"]] == ["CHAIN_BROKEN"]
+    assert r["merkle"]["verified"] is False
+    assert len(dag.blocks) == 1, "链断时不得追加审计块"
