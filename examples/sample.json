@@ -4,5 +4,110 @@
   "snapshot_a": "供应商导致交付延期，预算属于成本。",
   "snapshot_b": "供应商导致交付延期，预算属于沉没成本，接口调用数据库。",
   "target_event": "人力",
-  "do_var": "交付延期"
+  "do_var": "交付延期",
+  "ledger_left": {
+    "a": "h1",
+    "b": "h2",
+    "c": "h3"
+  },
+  "ledger_right": {
+    "a": "h1",
+    "b": "h2x",
+    "d": "h4"
+  },
+  "sim_snapshot": {
+    "主体甲": {
+      "位阶": "上",
+      "阵营": "东"
+    },
+    "主体乙": {
+      "位阶": "下",
+      "阵营": "西"
+    }
+  },
+  "role_baseline": {
+    "主体甲": {
+      "位阶": "上",
+      "阵营": "东"
+    },
+    "主体乙": {
+      "位阶": "下",
+      "阵营": "西"
+    }
+  },
+  "frames": [
+    {
+      "id": "F1",
+      "weapons": [],
+      "persona": "甲",
+      "persona_canon": "甲",
+      "plane": "人间",
+      "allowed_planes": [
+        "人间"
+      ]
+    },
+    {
+      "id": "F2",
+      "weapons": [
+        "长枪"
+      ],
+      "persona": "甲",
+      "persona_canon": "甲",
+      "plane": "人间",
+      "allowed_planes": [
+        "人间"
+      ],
+      "weapon_allowed": false
+    }
+  ],
+  "keyframes": [
+    {
+      "id": "K1",
+      "color": [
+        20,
+        28,
+        46
+      ],
+      "style": [
+        "暗色",
+        "鏓金",
+        "国风"
+      ]
+    },
+    {
+      "id": "K2",
+      "color": [
+        24,
+        30,
+        48
+      ],
+      "style": [
+        "暗色",
+        "鏓金",
+        "国风"
+      ]
+    },
+    {
+      "id": "K3",
+      "color": [
+        26,
+        32,
+        50
+      ],
+      "style": [
+        "暗色",
+        "鏓金"
+      ]
+    }
+  ],
+  "sensitive": {
+    "patient": "redacted",
+    "study": "S-001"
+  },
+  "strategy": {
+    "targets": [
+      "交付延期",
+      "供应商"
+    ]
+  }
 }
