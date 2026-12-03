@@ -16,14 +16,14 @@ from ..core.registry import seat
 _DEFAULT_THETA = {"review_threshold": 0.60, "min_anchor": 2, "source_penalty": 0.0}
 
 
-def _reach(edges: list[dict], nodes: list[str]) -> set[str]:
-    """从无入边的源点出发，沿边求可达集。"""
-    out, inn = {}, {}
+def _reach(edges: list[dict], roots: list[str]) -> set[str]:
+    """从给定源点出发求可达集。源点必须由调用方固定在"未干预"的图上，
+    否则切断入边后节点会冒充源点，把"失去可达"误计为 0。"""
+    out: dict[str, list[str]] = {}
     for e in edges:
         out.setdefault(e["src"], []).append(e["dst"])
-        inn.setdefault(e["dst"], []).append(e["src"])
-    stack = [n for n in nodes if not inn.get(n)]
-    seen = set(stack)
+    stack = list(roots)
+    seen = set(roots)
     while stack:
         cur = stack.pop()
         for nxt in out.get(cur, []):
@@ -68,10 +68,11 @@ class EvolutionLoop(Operator):
         if not rules:
             rules.append("信号平稳：只记账，不改参数")
 
-        reach_b = _reach(edges, nodes)
+        roots = [n for n in nodes if n not in {e["dst"] for e in edges}]
+        reach_b = _reach(edges, roots)
         kept = [e for e in edges if e["dst"] not in targets]
-        reach_a = _reach(kept, nodes)
-        lost = sorted(reach_b - reach_a)
+        reach_a = _reach(kept, roots)
+        lost = sorted(n for n in nodes if n in reach_b and n not in reach_a)
         src_of_edge = {e["src"] for e in edges}
         lost_sinks = [n for n in lost if n not in src_of_edge]
 
