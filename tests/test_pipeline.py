@@ -8,19 +8,18 @@ import pytest
 
 from xiantian import Ctx, MerkleDAG, TruthRecord, run_pipeline, seat_table
 from xiantian.core.base import AnchorLevel, AnchorLedger, AnchorViolation
-from xiantian.core.registry import XIU_VACANT
 
 
-def test_seat_table_is_twenty_seven_and_layers_ten():
+def test_seat_table_is_twenty_eight_and_layers_ten():
     rows = seat_table()
-    assert len(rows) == 27, "席位必须恰好 27，轸宿虚位不计入"
-    assert len({r["xiu"] for r in rows}) == 27, "席位不可重号"
-    assert sorted({r["layer"] for r in rows}) == list(range(1, 11))
-    assert XIU_VACANT not in {r["xiu"] for r in rows}
+    assert len(rows) == 28, "二十八宿必须占满"
+    assert len({r["xiu"] for r in rows}) == 28, "席位不可重号"
+    assert sorted({r["layer"] for r in rows}) == list(range(1, 11)), "仍是十层"
+    assert rows[-1]["seat"] == "戊·轸", "轸宿主序在末"
 
 
 def test_architecture_table_matches_registry():
-    """文档与代码不能两套说法：27 行的干·宿·枢必须与 registry 一致。"""
+    """文档与代码不能两套说法：28 行的干·宿·枢必须与 registry 一致。"""
     arch = Path(__file__).resolve().parents[1] / "ARCHITECTURE.md"
     if not arch.exists():
         pytest.skip("未附 ARCHITECTURE.md")
@@ -30,7 +29,7 @@ def test_architecture_table_matches_registry():
         if len(cells) >= 5 and re.fullmatch(r"OP-\d{2}", cells[0]):
             doc[cells[0]] = (cells[1], cells[3], cells[4].replace("**", ""))
     rows = {r["op"]: r for r in seat_table()}
-    assert len(doc) == 27
+    assert len(doc) == len(rows) == 28
     for op, r in rows.items():
         assert f"{doc[op][0]}·{doc[op][1]}" == r["seat"], f"{op} 席位错位"
         assert doc[op][2] == r["name"], f"{op} 枢名不一致"
@@ -41,7 +40,7 @@ def test_pipeline_runs_end_to_end():
     ctx.kv.update({"input_text": "供应商导致交付延期。截至2026年11月，备案号 41-3124270 有效。",
                    "source": "https://example.gov/x", "target_event": "交付延期", "do_var": "供应商"})
     res = run_pipeline(ctx)
-    assert len(res) == 27
+    assert len(res) == 28
     assert all(r.ok for r in res), [r.op for r in res if not r.ok]
     assert ctx.kv["dag"].verify()[0]
 
@@ -100,4 +99,26 @@ def test_purity_excludes_derived_records():
     led = AnchorLedger()
     led.put(TruthRecord(rid="s", content="有据事实", level=AnchorLevel.A0, confidence=1.0))
     led.put(TruthRecord(rid="d", content="推演", level=AnchorLevel.A3, tags=["causal"]))
-    assert led.purity() == 95.0
+    led.put(TruthRecord(rid="e", content="进化", level=AnchorLevel.A3, tags=["evolution"]))
+    assert led.purity() == 95.0, "因果/进化提案都不得稀释纯度"
+
+
+def test_evolution_loop_closes():
+    """轸宿：E→C 的干预必须真落到图上，结果必须降为 A3 回写。"""
+    ctx = Ctx()
+    ctx.kv.update({"input_text": "供应商导致交付延期。交付延期依赖人力。",
+                   "source": "https://x.gov", "do_var": "交付延期"})
+    run_pipeline(ctx)
+    r = ctx.results["OP-28"]["data"]
+    assert r["closed"] is True and r["iterations"] == 1 and r["converged"] is False
+    assert r["intervention"]["cut_edges"] >= 1
+    # 与危宿（OP-12）同口径：同一切断，同一个不可达汇点
+    assert r["intervention"]["lost_sinks"] == ["人力"]
+    assert ctx.results["OP-12"]["data"]["lost_sinks"] == ["人力"]
+    # 回写必须全为 A3，L-3 不放行
+    for rid in r["feedback"]:
+        rec = ctx.truths.get(rid)
+        assert rec.level is AnchorLevel.A3
+        assert rec.can_write_back() is False
+    # 进化提案不稀释纯度
+    assert "evolution" in ctx.truths.get("EV-THETA").tags
