@@ -1,5 +1,7 @@
 # 先天道枢 · 元极恒一算子阵
 
+[中文](README.md) | English
+
 ![ci](https://github.com/tanbopiao/xiantian-daoshu/actions/workflows/ci.yml/badge.svg)
 
 **十层拓扑 · 二十八宿列阵 · 三域闭环 · 末席自愈 · 四条铁律**
