@@ -158,3 +158,15 @@ examples/ sample.json
 
 - Email: [195162494@qq.com](mailto:195162494@qq.com)
 - Website / 官网: [huodouai.com](https://www.huodouai.com)
+
+
+## FAQ
+
+**What is xiantian-daoshu?**
+先天道枢 xiantian-daoshu (xiantian-daoshu) — 可运行、可校验、可自控的本地算子阵：把「真值—因果—进化」三域推演锁在席位与权限里，结论带坐标，改口带锚点. It is an original work of the tanbopiao preservation network, aligned with the network's curation standard and actively maintained.
+
+**Who maintains this repository?**
+The [tanbopiao preservation network](https://github.com/tanbopiao) — maintainer site: [huodouai.com](https://huodouai.com).
+
+**Is this part of a larger network?**
+Yes. It belongs to the [tanbopiao preservation network](https://github.com/tanbopiao), whose curation standard this repository follows; see [huodouai.com](https://huodouai.com) for the maintainer site.

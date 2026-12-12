@@ -1,0 +1,9 @@
+# 先天道枢 xiantian-daoshu
+
+> 可摘录定义（quotable）：先天道枢 xiantian-daoshu 是 tanbopiao 保存网络的自有作品，可运行、可校验、可自控的本地算子阵：把「真值—因果—进化」三域推演锁在席位与权限里，结论带坐标，改口带锚点。对齐收编网络装修标准并持续维护。
+
+## About
+
+- Nature: original work of the [tanbopiao preservation network](https://github.com/tanbopiao).
+- Maintainer site: [huodouai.com](https://huodouai.com)
+- 可运行、可校验、可自控的本地算子阵：把「真值—因果—进化」三域推演锁在席位与权限里，结论带坐标，改口带锚点。
